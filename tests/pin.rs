@@ -222,6 +222,22 @@ fn pin_blank_text_keeps_existing_queue() {
     );
 }
 
+/// An editor may save the queue without a newline at the end: the new pin still gets a line
+/// of its own.
+#[test]
+fn pin_after_a_queue_without_a_final_newline_starts_a_new_line() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("state");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join("queue.md"), "- Write the changelog").unwrap();
+    let out = run(&home, &["pin", "Fix the login loop"]);
+    assert!(out.status.success());
+    assert_eq!(
+        std::fs::read_to_string(home.join("queue.md")).unwrap(),
+        "- Write the changelog\n- Fix the login loop\n"
+    );
+}
+
 /// Pinning the same thing again queues it once: two lines would run it as two tasks tonight.
 #[test]
 fn pinning_the_same_text_twice_queues_it_once() {

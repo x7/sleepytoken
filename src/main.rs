@@ -813,7 +813,14 @@ pub(crate) fn pin_queued(text: &str) -> Result<PinOutcome> {
         .append(true)
         .open(&path)
         .with_context(|| format!("writing {}", path.display()))?;
-    writeln!(f, "- {line}").with_context(|| format!("writing {}", path.display()))?;
+    let mut entry = format!("- {line}\n");
+    // A queue edited by hand may not end its last line.
+    if !queued.is_empty() && !queued.ends_with('\n') {
+        entry.insert(0, '\n');
+    }
+
+    f.write_all(entry.as_bytes())
+        .with_context(|| format!("writing {}", path.display()))?;
     Ok(PinOutcome::Added(line.trim().to_string()))
 }
 
