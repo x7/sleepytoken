@@ -89,7 +89,7 @@ pub fn offline(output: &str) -> bool {
     output.len() <= 4096
         && re(
             &OFFLINE,
-            r"\b(?:ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b|(?i:check your (?:internet|network))|error sending request for url",
+            r"\b(?:ENOTFOUND|EAI_AGAIN|EAI_NODATA|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b|(?i:check your (?:internet|network))|error sending request for url",
         )
         .is_some_and(|re| re.is_match(output))
 }
@@ -556,6 +556,7 @@ mod tests {
             "API Error: Connection dropped (ECONNRESET)",
             "ERROR: stream disconnected before completion: error sending request for url (https://chatgpt.com/backend-api/codex/responses)",
             "Error: connect EHOSTUNREACH 10.0.0.1:443",
+            "Error: getaddrinfo EAI_NODATA api.example.com",
         ] {
             assert!(offline(text), "{text}");
             let len = text.len() as u64;
