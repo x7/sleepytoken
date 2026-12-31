@@ -772,7 +772,13 @@ pub fn queue_items(text: &str) -> Vec<String> {
     text.strip_prefix('\u{feff}')
         .unwrap_or(text)
         .lines()
-        .filter_map(|l| l.trim().strip_prefix("- ").map(str::trim))
+        .filter_map(|l| {
+            let l = l.trim();
+            l.strip_prefix("- ")
+                .or_else(|| l.strip_prefix("* "))
+                .or_else(|| l.strip_prefix("+ "))
+                .map(str::trim)
+        })
         .filter(|l| !l.is_empty())
         .map(str::to_string)
         .collect()
@@ -1041,6 +1047,10 @@ mod tests {
     fn queue_items_skip_blank_bullets() {
         let text = "- \n-\n- one\n  - two  \nnote\n-   \n";
         assert_eq!(queue_items(text), vec!["one", "two"]);
+        assert_eq!(
+            queue_items("* fix the login loop\n+ write the release notes\n"),
+            vec!["fix the login loop", "write the release notes"]
+        );
     }
 
     #[test]
