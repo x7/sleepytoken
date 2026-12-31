@@ -1258,6 +1258,8 @@ fn worker(i: usize, shared: &Mutex<Shared>, log: &Log, opts: &Options, night: &P
     };
     let me = agent.name.as_str();
     let sched = &opts.schedule;
+    // Set once this agent fails to pick more work. The others may still manage.
+    let mut cannot_pick = false;
     loop {
         let now = Local::now();
         if now >= sched.wake || runner::stopped() {
@@ -1471,7 +1473,8 @@ fn worker(i: usize, shared: &Mutex<Shared>, log: &Log, opts: &Options, night: &P
         let Some((idx, task)) = picked else {
             let refill = {
                 let mut s = lock();
-                let ok = !s.refilling
+                let ok = !cannot_pick
+                    && !s.refilling
                     && !s.no_more_ideas
                     && s.tasks.len() < opts.max_tasks
                     && !s.candidates.is_empty();
@@ -1644,7 +1647,15 @@ fn worker(i: usize, shared: &Mutex<Shared>, log: &Log, opts: &Options, night: &P
                             log.emit("idle", me, "", &note);
                         }
                     }
-                    Err(_) => s.no_more_ideas = true,
+                    Err(other) => {
+                        cannot_pick = true;
+                        log.emit(
+                            "fail",
+                            me,
+                            "",
+                            &format!("could not pick: {}", pick_failure(&other)),
+                        );
+                    }
                 }
                 continue;
             }

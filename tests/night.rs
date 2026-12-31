@@ -1375,6 +1375,64 @@ fn ctrl_c_while_picking_stops_the_picker_and_keeps_the_pins() {
     );
 }
 
+/// One agent that cannot choose more work does not end the search for the others.
+#[cfg(unix)]
+#[test]
+fn a_failed_refill_leaves_the_picking_to_the_other_agent() {
+    let (_tmp, root, config) = setup();
+    let chatty = root.join("chatty.sh");
+    std::fs::write(
+        &chatty,
+        "#!/bin/sh\ncase \"$1\" in\n  *\"choosing work\"*) echo \"I would rather not pick tonight.\" ;;\n  *) printf '# Done\\n' > DONE.md ;;\nesac\n",
+    )
+    .unwrap();
+    // Picks one new idea each time it is asked.
+    let picky = root.join("picky.sh");
+    std::fs::write(
+        &picky,
+        format!(
+            "#!/bin/sh\ncase \"$1\" in\n  *\"choosing work\"*) echo x >> '{log}'; n=$(grep -c x '{log}'); echo \"[{{\\\"title\\\":\\\"Idea number $n\\\",\\\"candidates\\\":[$n]}}]\" ;;\n  *) sleep 1; printf '# Done\\n' > DONE.md ;;\nesac\n",
+            log = root.join("asked.log").display()
+        ),
+    )
+    .unwrap();
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(
+        &config,
+        format!(
+            "picker = \"picky\"\n{text}[agents.chatty]\ncommand = {}\n[agents.picky]\ncommand = {}\n",
+            agent_cmd(&chatty),
+            agent_cmd(&picky)
+        )
+        .replace("first_pick = 2", "first_pick = 1"),
+    )
+    .unwrap();
+
+    let out_dir = root.join("nights");
+    let out = sleepytoken(&root, &config)
+        .args([
+            "run",
+            "--for",
+            "2m",
+            "--agents",
+            "chatty,picky",
+            "--max-tasks",
+            "3",
+            "--out",
+        ])
+        .arg(&out_dir)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{stdout}");
+    let (_, tasks) = night_tasks(&out_dir);
+    assert_eq!(tasks.len(), 3, "{stdout}");
+    assert!(
+        stdout.contains("could not pick: the reply had no JSON list"),
+        "{stdout}"
+    );
+}
+
 #[cfg(unix)]
 fn write_stop_script(path: &Path, body: &str) {
     use std::os::unix::fs::PermissionsExt;
