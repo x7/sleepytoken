@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A linked worktree whose `.git` file writes `gitdir:` with a tab or extra spaces still finds git's directory. Before, only one space after the colon was read, so that clone was not active.
 - With `agy` on your `PATH` and no `gemini`, `status` and the page say `not installed · personal Google accounts use agy`. Google moved free, Pro and Ultra accounts from Gemini CLI to Antigravity CLI on 18 June 2026, and Gemini CLI stays for company licenses and API keys. Before, it only said `not installed`, as if something was missing (#658, asked by @emirusahin).
 - `sleepytoken --version` names the branch and commit a build from a git checkout came from, like `sleepytoken 1.1.0 (develop ae4551c)`, with `-dirty` for uncommitted changes. Before, every build of a version looked the same.
 - `work = false` under `[agents.<name>]` keeps an agent for ideas only: its sessions are still read, but a night never starts it, neither to pick work nor to do it, and the other agents take the tasks. `status`, the page and `sleepytoken config` say so, and `status --json` has a `work` field for each agent. Before, the only way to keep an agent from working was `enabled = false`, which also dropped its ideas.

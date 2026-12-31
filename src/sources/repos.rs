@@ -80,7 +80,7 @@ fn git_dir(repo: &Path) -> Option<PathBuf> {
     // A linked worktree's .git file can point to an absolute or relative directory.
     let raw = util::read_text(&git, 64 * 1024)?;
     let pointer = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
-    let path = pointer.lines().next()?.strip_prefix("gitdir: ")?;
+    let path = pointer.lines().next()?.strip_prefix("gitdir:")?.trim();
     (!path.is_empty()).then(|| repo.join(path))
 }
 
@@ -398,6 +398,12 @@ mod tests {
         std::fs::create_dir(&repo).unwrap();
         std::fs::write(tmp.path().join("index"), "").unwrap();
         std::fs::write(repo.join(".git"), "gitdir: ..\r\n").unwrap();
+        assert!(active(&repo, 1));
+
+        std::fs::write(repo.join(".git"), "gitdir:\t..\n").unwrap();
+        assert!(active(&repo, 1));
+
+        std::fs::write(repo.join(".git"), "gitdir:  ..\n").unwrap();
         assert!(active(&repo, 1));
 
         std::fs::write(repo.join(".git"), "\u{feff}gitdir: ..\r\n").unwrap();
