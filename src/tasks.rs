@@ -807,6 +807,8 @@ pub fn take_queue(
 // Call with the sibling lock held. A failed write must leave queue.md intact.
 fn replace_queue(path: &Path, contents: &str) -> std::io::Result<()> {
     use std::io::Write;
+    // The rename would replace a linked queue.md itself, so write to the file it points to.
+    let path = &std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let mut next = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
     next.write_all(contents.as_bytes())?;
     next.as_file().sync_all()?;
@@ -1015,6 +1017,23 @@ mod tests {
         replace_queue(&path, "- new\n").unwrap();
         assert_eq!(std::fs::read_to_string(previous).unwrap(), "- old\n");
         assert_eq!(std::fs::read_to_string(path).unwrap(), "- new\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn queue_replacement_writes_through_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let synced = dir.path().join("synced");
+        std::fs::create_dir(&synced).unwrap();
+        std::fs::write(synced.join("queue.md"), "- old\n").unwrap();
+        let link = dir.path().join("queue.md");
+        std::os::unix::fs::symlink(synced.join("queue.md"), &link).unwrap();
+        replace_queue(&link, "- new\n").unwrap();
+        assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(
+            std::fs::read_to_string(synced.join("queue.md")).unwrap(),
+            "- new\n"
+        );
     }
 
     #[test]
