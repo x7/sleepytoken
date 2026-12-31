@@ -909,7 +909,12 @@ pub fn run(cfg: &Config, opts: Options) -> Result<()> {
                 "",
                 "no agent could pick, so tonight runs the top ideas as ranked",
             );
-            for c in candidates.iter().take(want) {
+            let fresh: Vec<&Candidate> = candidates
+                .iter()
+                .filter(|c| !is_taken(&c.text, &task_list))
+                .take(want)
+                .collect();
+            for c in fresh {
                 let pick = tasks::Pick {
                     title: util::cut(&c.text, 60),
                     kind: Some(if c.repo.is_some() { "fix" } else { "build" }.into()),
@@ -1188,14 +1193,19 @@ fn pick(
     }
 }
 
+/// Whether a task of this night already has `title`, which tasks keep to 80 characters.
+fn is_taken(title: &str, taken: &[Task]) -> bool {
+    let title = util::cut(title, 80);
+
+    taken.iter().any(|t| t.title.eq_ignore_ascii_case(&title))
+}
+
 fn dedup_picks(picks: Vec<tasks::Pick>, taken: &[Task], count: usize) -> Vec<tasks::Pick> {
     let mut fresh: Vec<tasks::Pick> = Vec::new();
     let mut fresh_titles: Vec<String> = Vec::new();
     for p in picks {
         let normalized = util::cut(&p.title, 80);
-        let dup = taken
-            .iter()
-            .any(|t| t.title.eq_ignore_ascii_case(&normalized))
+        let dup = is_taken(&p.title, taken)
             || fresh_titles
                 .iter()
                 .any(|f| f.eq_ignore_ascii_case(&normalized));

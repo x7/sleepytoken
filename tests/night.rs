@@ -1228,6 +1228,53 @@ fn a_picker_reply_without_a_list_is_logged_in_words() {
     assert!(!stdout.contains("Failed("), "{stdout}");
 }
 
+/// With no picker, the night runs the ideas as ranked. One that is pinned too runs once.
+#[cfg(unix)]
+#[test]
+fn a_pinned_idea_is_not_repeated_when_no_agent_can_pick() {
+    let (_tmp, root, config) = setup();
+    let chatty = root.join("chatty.sh");
+    std::fs::write(
+        &chatty,
+        "#!/bin/sh\ncase \"$1\" in\n  *\"choosing work\"*) echo \"I would rather not pick tonight.\" ;;\n  *) printf '# Done\\n' > DONE.md ;;\nesac\n",
+    )
+    .unwrap();
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(
+        &config,
+        format!("{text}[agents.chatty]\ncommand = {}\n", agent_cmd(&chatty)),
+    )
+    .unwrap();
+
+    let ideas = sleepytoken(&root, &config)
+        .args(["ideas", "--json"])
+        .output()
+        .unwrap();
+    let ideas: serde_json::Value = serde_json::from_slice(&ideas.stdout).unwrap();
+    let idea = ideas[0]["text"].as_str().unwrap();
+    let pin = sleepytoken(&root, &config)
+        .args(["pin", idea])
+        .output()
+        .unwrap();
+    assert!(pin.status.success());
+
+    let out_dir = root.join("nights");
+    let out = sleepytoken(&root, &config)
+        .args(["run", "--for", "2m", "--agents", "chatty", "--out"])
+        .arg(&out_dir)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{stdout}");
+    assert!(stdout.contains("no agent could pick"), "{stdout}");
+
+    let (_, tasks) = night_tasks(&out_dir);
+    assert_eq!(tasks.len(), 2, "{stdout}");
+    assert_eq!(tasks[0]["title"], idea, "{stdout}");
+    // The next idea takes the free place.
+    assert_eq!(tasks[1]["brief"], ideas[1]["text"], "{stdout}");
+}
+
 /// A limit that lifts days later is logged with its day: `back at Thu 14:30`, not a bare
 /// `14:30` that reads as later tonight.
 #[cfg(unix)]
