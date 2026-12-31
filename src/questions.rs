@@ -15,6 +15,11 @@ use crate::util;
 /// The file's name in a task's state folder.
 pub const FILE: &str = "QUESTIONS.md";
 
+/// The command that answers question `id` of the task in `dir`, ready to paste into a shell.
+pub fn answer_command(dir: &Path, id: &str) -> String {
+    format!("sleepytoken answer {} {id} \"...\"", util::shell_path(dir))
+}
+
 /// The most questions one run may leave: a queue nobody reads is the same as no queue.
 pub const MAX_QUESTIONS: usize = 3;
 

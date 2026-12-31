@@ -310,7 +310,7 @@ impl ReportData {
                 waiting.push(Waiting::Question {
                     title: t.title.clone(),
                     folder: folder.clone(),
-                    answer_command: format!("sleepytoken answer {folder} {} \"...\"", q.id),
+                    answer_command: crate::questions::answer_command(&t.dir, &q.id),
                     id: q.id,
                     text: q.text,
                 });

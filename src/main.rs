@@ -637,9 +637,8 @@ fn real_main(cli: Cli) -> Result<()> {
                         ui::safe_println!(
                             "      {}",
                             ui::dim(&format!(
-                                "answer: sleepytoken answer {} {} \"...\"",
-                                util::tilde(dir),
-                                q.id
+                                "answer: {}",
+                                questions::answer_command(dir, &q.id)
                             ))
                         );
                     }

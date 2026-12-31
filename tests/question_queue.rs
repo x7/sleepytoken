@@ -394,3 +394,39 @@ fn a_night_that_did_not_finish_is_named_when_posting() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// The command `questions` prints can be pasted as it is, also for a folder with a space.
+#[test]
+fn the_printed_answer_command_runs_for_a_folder_with_a_space() {
+    let (_tmp, root, config) = setup(true);
+    let task = root.join("My Nights/2026-12-08/fix-login");
+    std::fs::create_dir_all(&task).unwrap();
+    std::fs::write(task.join("TASK.md"), "# Fix login\n").unwrap();
+    std::fs::write(task.join("QUESTIONS.md"), QUESTIONS_MD).unwrap();
+
+    let listed = sleepytoken(&root, &config)
+        .arg("questions")
+        .arg(&task)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&listed.stdout);
+    let command = text
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("answer: "))
+        .unwrap_or_else(|| panic!("no answer command: {listed:?}"))
+        .replace("\"...\"", "\"read UTC\"");
+
+    let bin = Path::new(env!("CARGO_BIN_EXE_sleepytoken"));
+    let pasted = Command::new("/bin/sh")
+        .args(["-c", &command])
+        .env("PATH", bin.parent().unwrap())
+        .env("HOME", &root)
+        .env("SLEEPYTOKEN_TEST_HOME", &root)
+        .env("SLEEPYTOKEN_HOME", root.join("state"))
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&pasted.stderr);
+    assert!(pasted.status.success(), "{command}\n{stderr}");
+    let saved = std::fs::read_to_string(task.join("QUESTIONS.md")).unwrap();
+    assert!(saved.contains("read UTC"), "{saved}");
+}
